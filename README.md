@@ -4,6 +4,12 @@ Vas pasando videos en TikTok y alguien muestra un repositorio que te vendría pe
 
 **Repo Radar** convierte ese hallazgo en una ficha que sí puedes volver a encontrar. Guarda el enlace desde tu Android, identifica los proyectos del video y reúne en una biblioteca lo que quieres probar, aprender o compartir con tus amigos.
 
+## Descarga y código fuente
+
+- [Descargar Repo Radar para Android (.apk)](https://github.com/ingjaviergomezm/RepoRadar/releases/latest/download/Repo-Radar.apk)
+- [Explorar el código fuente de la aplicación Android](android/src/co/radar/ia)
+- [Ver versiones y descargar el código fuente en ZIP](https://github.com/ingjaviergomezm/RepoRadar/releases/latest)
+
 ## De «lo guardo para luego» a «ya sé qué probar»
 
 1. **Comparte el video con Repo Radar.** También puedes pegar un enlace o guardar directamente un repositorio público de GitHub.
