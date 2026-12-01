@@ -9,7 +9,6 @@ import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
-import android.util.Base64;
 import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
@@ -24,9 +23,6 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -57,6 +53,7 @@ public final class RadarActivity extends Activity {
     private final HashMap<String, String> repoRefresh = new HashMap<>();
     private static final String CONSULTING_REPO = "Consultando el repositorio en GitHub…";
     private RepositoryLibrary library;
+    private GeminiCredential credential;
     private LinearLayout content;
     private String opened;
     private String attaching;
@@ -66,7 +63,7 @@ public final class RadarActivity extends Activity {
     private boolean historyTrash;
     private TextView settingStatus;
     private boolean apiRequestRunning;
-    private String apiStatus = "Comprobando el servidor…";
+    private String apiStatus = "Comprobando Gemini…";
     private int categoryFilter = -1;
     private String libraryQuery = "";
     private int colorFilter = -1;
@@ -90,6 +87,7 @@ public final class RadarActivity extends Activity {
                 | android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
             bars.setSystemBarsAppearance(0, light);
         }
+        credential = new GeminiCredential(getPreferences(MODE_PRIVATE));
         load();
         library = new RepositoryLibrary(getPreferences(MODE_PRIVATE));
         if (library.needsMigration()) {
@@ -232,7 +230,7 @@ public final class RadarActivity extends Activity {
         String text = item.optString("text");
         worker.execute(() -> {
             try {
-                JSONObject result = postRadar("/analyze", text, mime, media, 300000);
+                JSONObject result = cloud().analyze(text, mime, media);
                 runOnUiThread(() -> {
                     put(item, "analysisState", result.optString("estado", "error"));
                     put(item, "linkTried", result.optBoolean("intento_enlace"));
@@ -244,49 +242,21 @@ public final class RadarActivity extends Activity {
                     } else finish(item, result.optString("mensaje", "No se pudo analizar."));
                 });
             } catch (Exception error) {
-                runOnUiThread(() -> finish(item, "Guardado. El servidor de Radar no está disponible. Puedes reintentar."));
+                runOnUiThread(() -> finish(item, cloudMessage(error)));
             }
         });
     }
 
-    private JSONObject postRadar(String path, String text, String mime, File media, int timeout) throws Exception {
-        return requestRadar(path, "POST", text, mime, media, null, timeout);
+    private RadarCloud cloud() throws Exception {
+        String key = credential.read();
+        if (key.isEmpty()) throw new java.io.IOException("Abre Configuración y guarda tu clave de Gemini.");
+        return new RadarCloud(key);
     }
 
-    private JSONObject requestRadar(String path, String method, String text, String mime, File media,
-                                    byte[] payload, int timeout) throws Exception {
-        HttpURLConnection connection = (HttpURLConnection) new URL("http://127.0.0.1:8765" + path).openConnection();
-        try {
-            connection.setConnectTimeout(3500);
-            connection.setReadTimeout(timeout);
-            connection.setRequestMethod(method);
-            connection.setInstanceFollowRedirects(false);
-            connection.setRequestProperty("Authorization", "Bearer " + BuildSecrets.TOKEN);
-            if ("POST".equals(method)) {
-                connection.setDoOutput(true);
-                connection.setRequestProperty("Content-Type", mime);
-                if (!text.isEmpty()) {
-                    byte[] source = text.substring(0, Math.min(2500, text.length())).getBytes(StandardCharsets.UTF_8);
-                    connection.setRequestProperty("X-Radar-Text", Base64.encodeToString(source, Base64.NO_WRAP));
-                }
-                connection.setFixedLengthStreamingMode(payload != null ? payload.length : media == null ? 0 : media.length());
-                try (OutputStream output = connection.getOutputStream()) {
-                    if (payload != null) output.write(payload);
-                    else if (media != null) {
-                        try (InputStream input = new FileInputStream(media)) {
-                            input.transferTo(output);
-                        }
-                    }
-                }
-            }
-            int code = connection.getResponseCode();
-            try (InputStream input = code < 400 ? connection.getInputStream() : connection.getErrorStream()) {
-                if (input == null) throw new IllegalStateException();
-                return new JSONObject(new String(input.readAllBytes(), StandardCharsets.UTF_8));
-            }
-        } finally {
-            connection.disconnect();
-        }
+    private static String cloudMessage(Exception error) {
+        if (error instanceof java.io.IOException && error.getClass() == java.io.IOException.class)
+            return error.getMessage();
+        return "No se pudo completar la consulta. Comprueba tu conexión e inténtalo de nuevo.";
     }
 
     private File mediaFile(JSONObject item) {
@@ -483,7 +453,7 @@ public final class RadarActivity extends Activity {
             });
         navCard("Configuración", "Conectar Gemini", "⚙", PANEL, () -> {
             screen = Screen.SETTINGS;
-            apiStatus = "Comprobando el servidor…";
+            apiStatus = "Comprobando Gemini…";
             render();
             checkSettings();
         });
@@ -663,7 +633,7 @@ public final class RadarActivity extends Activity {
         settingStatus.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         panel.addView(settingStatus);
         space(panel, 11);
-        line(panel, "Radar valida la clave con Google y la guarda cifrada en la computadora vinculada.",
+        line(panel, "Radar guarda la clave cifrada en este teléfono y conecta directamente con Gemini.",
             14, MUTED, BODY, 12);
         EditText field = new EditText(this);
         field.setTextColor(INK);
@@ -710,23 +680,17 @@ public final class RadarActivity extends Activity {
 
     private void checkSettings() {
         if (apiRequestRunning) return;
-        showApiStatus("Comprobando el servidor…");
+        showApiStatus("Comprobando Gemini…");
         worker.execute(() -> {
+            String status;
             try {
-                JSONObject result = requestRadar("/settings", "GET", "", "", null, null, 8000);
-                runOnUiThread(() -> {
-                    if (apiRequestRunning) return;
-                    showApiStatus("listo".equals(result.optString("estado"))
-                        ? result.optBoolean("configurada") ? "Gemini tiene una clave guardada." : "Gemini todavía necesita una clave."
-                        : result.optString("mensaje", "No se pudo consultar la configuración."));
-                });
+                cloud().validate();
+                status = "Gemini está conectado.";
             } catch (Exception error) {
-                runOnUiThread(() -> {
-                    if (!apiRequestRunning) {
-                        showApiStatus("Conecta el Pixel por USB y revisa que el servidor de Radar esté activo.");
-                    }
-                });
+                status = cloudMessage(error);
             }
+            String result = status;
+            runOnUiThread(() -> { if (!apiRequestRunning) showApiStatus(result); });
         });
     }
 
@@ -737,25 +701,23 @@ public final class RadarActivity extends Activity {
             showApiStatus("Pega una clave de API de Gemini válida.");
             return;
         }
-        byte[] payload = key.getBytes(StandardCharsets.UTF_8);
-        field.setText("");
         apiRequestRunning = true;
         showApiStatus("Validando la clave con Google…");
         worker.execute(() -> {
-            String resultMessage;
+            String status;
             try {
-                JSONObject result = requestRadar("/settings", "POST", "", "text/plain; charset=utf-8",
-                    null, payload, 20000);
-                resultMessage = result.optString("mensaje", "No se pudo guardar la clave.");
+                new RadarCloud(key).validate();
+                credential.write(key);
+                status = "Clave guardada en el teléfono. Gemini está conectado.";
             } catch (Exception error) {
-                resultMessage = "No se pudo conectar con el servidor de Radar.";
-            } finally {
-                java.util.Arrays.fill(payload, (byte) 0);
+                status = cloudMessage(error);
             }
-            String status = resultMessage;
+            String result = status;
             runOnUiThread(() -> {
                 apiRequestRunning = false;
-                showApiStatus(status);
+                if (result.startsWith("Clave guardada") && field.getText().toString().trim().equals(key))
+                    field.setText("");
+                showApiStatus(result);
             });
         });
     }
@@ -991,7 +953,7 @@ public final class RadarActivity extends Activity {
         repoRefresh.put(key, CONSULTING_REPO);
         worker.execute(() -> {
             try {
-                JSONObject result = postRadar("/repository", name, "application/octet-stream", null, 65000);
+                JSONObject result = cloud().refresh(name);
                 runOnUiThread(() -> {
                     JSONObject refreshed = result.optJSONObject("repo");
                     if ("listo".equals(result.optString("estado")) && refreshed != null
@@ -1005,7 +967,7 @@ public final class RadarActivity extends Activity {
                 });
             } catch (Exception error) {
                 runOnUiThread(() -> {
-                    repoRefresh.put(key, "No se pudo consultar el servidor de Radar.");
+                    repoRefresh.put(key, cloudMessage(error));
                     if (key.equals(openedRepo)) render();
                 });
             }

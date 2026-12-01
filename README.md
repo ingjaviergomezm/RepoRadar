@@ -15,25 +15,25 @@ Puedes abrir tus resúmenes guardados sin volver a consultar Gemini. El **Histó
 
 ## Cómo probarlo
 
-Esta versión usa un teléfono con **Android 13 o posterior** y una computadora con **Windows** conectada por USB para los análisis. Necesitas PowerShell 7, JDK 17, Python 3.10 o posterior, ADB, Android SDK Platform 36, Android Build Tools para Windows y tu propia [clave de Gemini](https://aistudio.google.com/app/apikey).
+Instala el APK en **Android 13 o posterior**, abre **Configuración**, pega tu [clave de Gemini](https://aistudio.google.com/app/apikey) y toca **Validar y guardar**. El teléfono analiza por Wi‑Fi o datos móviles. ADB es opcional y solo sirve para instalar el APK desde una computadora.
 
-Clona el repositorio y ejecuta estos comandos desde su carpeta en PowerShell. Cambia la ruta del SDK por la de tu instalación.
+Si actualizas desde la versión que usaba el puente USB, introduce la clave una vez en el teléfono. Tus fichas y capturas se conservan al instalar una actualización con la misma firma.
+
+Radar puede analizar repositorios públicos de GitHub, videos públicos de YouTube y clips de TikTok cuando puede descargar el video de la página pública. Cuando TikTok, Instagram o X no proporcionen un video accesible, puedes adjuntar el archivo. También puedes compartir texto, imágenes o capturas.
+
+### Compilar desde el código fuente
+
+Usa PowerShell 7, JDK 17, Python 3.10 o posterior, Android SDK Platform 36 y Android Build Tools para Windows. Ejecuta desde la carpeta del repositorio y ajusta la ruta del SDK.
 
 ```powershell
 .\build.ps1 -Sdk 'C:\ruta\al\Android\Sdk'
-python -m pip install --target build/extractors -r requirements-video.txt
-.\Start-Radar.ps1
-adb -d install -r 'build/Repo Radar.apk'
-adb -d reverse tcp:8765 tcp:8765
 ```
 
-Con el teléfono conectado y la depuración USB habilitada, abre **Repo Radar → Configuración**, pega la clave de Gemini y toca **Validar y guardar**. Puedes configurar la clave desde Windows con `.\Start-Radar.ps1 -ConfigurarGemini`. Si desconectas el teléfono, vuelve a establecer el puente ADB. Si reinicias Windows, vuelve a ejecutar el servidor.
-
-Los extractores dependen de la disponibilidad pública del video. Radar puede probar TikTok, Reels y X. Una publicación de X de la que solo se recupera texto se identifica como cobertura parcial.
+El resultado queda en `build/Repo Radar.apk`. Guarda en privado el certificado de firma generado en `build/` para firmar futuras actualizaciones. Los scripts de servidor de la primera versión se conservan como referencia histórica.
 
 ## Qué se guarda y qué se envía
 
-Las capturas y fichas se guardan en el almacenamiento privado de la app. El servidor escucha en la interfaz local de Windows y envía a Gemini el contenido que eliges analizar. Los adjuntos tienen un límite de 30 MB. La clave se almacena cifrada en Windows para tu usuario. La compilación genera en `build/` tu token de emparejamiento y tu certificado de firma. Consérvalos en privado para actualizar tu instalación con la misma firma.
+Las capturas y fichas se guardan en el almacenamiento privado de la app. Android Keystore protege la clave en el dispositivo. Repo Radar se conecta por HTTPS con Gemini y GitHub. Envía a Gemini el contenido que eliges analizar y la documentación relevante para los resúmenes. Los adjuntos tienen un límite de 30 MB.
 
 ## Autor y condiciones de uso
 

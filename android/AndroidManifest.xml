@@ -1,7 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="co.radar.ia">
     <uses-permission android:name="android.permission.INTERNET"/>
     <application android:theme="@android:style/Theme.Material.NoActionBar" android:label="Repo Radar" android:icon="@drawable/radar_icon"
-        android:allowBackup="false" android:networkSecurityConfig="@xml/radar_network">
+        android:allowBackup="false" android:usesCleartextTraffic="false">
         <activity android:name=".RadarActivity" android:exported="true" android:launchMode="singleTop"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|fontScale|density|uiMode">
             <intent-filter>
@@ -26,4 +26,3 @@
         </activity>
     </application>
 </manifest>
-
