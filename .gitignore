@@ -1,0 +1,10 @@
+/build/
+__pycache__/
+*.py[cod]
+*.apk
+*.idsig
+*.p12
+*.dpapi
+*.token
+.env
+.env.*
