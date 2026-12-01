@@ -8,7 +8,7 @@ Vas pasando videos en TikTok y alguien muestra un repositorio que te vendría pe
 
 - [Descargar Repo Radar para Android (.apk)](https://github.com/ingjaviergomezm/RepoRadar/releases/latest/download/Repo-Radar.apk)
 - [Explorar el código fuente de la aplicación Android](android/src/co/radar/ia)
-- [Ver versiones y descargar el código fuente en ZIP](https://github.com/ingjaviergomezm/RepoRadar/releases/latest)
+- [Descargar el código fuente de la rama principal en ZIP](https://github.com/ingjaviergomezm/RepoRadar/archive/refs/heads/main.zip)
 
 ## De «lo guardo para luego» a «ya sé qué probar»
 
@@ -35,7 +35,7 @@ Usa PowerShell 7, JDK 17, Python 3.10 o posterior, Android SDK Platform 36 y And
 .\build.ps1 -Sdk 'C:\ruta\al\Android\Sdk'
 ```
 
-El resultado queda en `build/Repo Radar.apk`. Guarda en privado el certificado de firma generado en `build/` para firmar futuras actualizaciones. Los scripts de servidor de la primera versión se conservan como referencia histórica.
+El resultado queda en `build/Repo Radar.apk`. Guarda en privado el certificado de firma generado en `build/` para firmar futuras actualizaciones.
 
 ## Qué se guarda y qué se envía
 
