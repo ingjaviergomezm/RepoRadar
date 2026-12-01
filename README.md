@@ -10,6 +10,10 @@ Vas pasando videos en TikTok y alguien muestra un repositorio que te vendría pe
 - [Explorar el código fuente de la aplicación Android](android/src/co/radar/ia)
 - [Descargar el código fuente de la rama principal en ZIP](https://github.com/ingjaviergomezm/RepoRadar/archive/refs/heads/main.zip)
 
+## Vista previa
+
+![Pantalla de inicio de Repo Radar con accesos a Biblioteca, Histórico y Configuración, y el radar verde en la parte inferior](docs/repo-radar-inicio.png)
+
 ## De «lo guardo para luego» a «ya sé qué probar»
 
 1. **Comparte el video con Repo Radar.** También puedes pegar un enlace o guardar directamente un repositorio público de GitHub.
