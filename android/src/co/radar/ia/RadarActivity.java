@@ -432,6 +432,7 @@ public final class RadarActivity extends Activity {
         Button paste = action("Pegar enlace", ACCENT, ON_DARK, this::manualEntry);
         paste.setTextSize(17);
         hero.addView(paste, new LinearLayout.LayoutParams(-1, -2));
+        button(hero, "Cargar pantallazo", false, () -> pick(null, "image/*"));
         space(content, 19);
         int repos = library.list(false).size();
         navCard("Biblioteca", repos + (repos == 1 ? " repositorio guardado" : " repositorios guardados"),
@@ -1253,15 +1254,20 @@ public final class RadarActivity extends Activity {
     }
 
     private void pick(JSONObject item, String mediaType) {
-        attaching = item.optString("id");
+        attaching = item == null ? null : item.optString("id");
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT).setType(mediaType)
             .addCategory(Intent.CATEGORY_OPENABLE)
             .putExtra(Intent.EXTRA_LOCAL_ONLY, true);
-        startActivityForResult(intent, 1);
+        startActivityForResult(intent, item == null ? 2 : 1);
     }
 
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        if (request == 2) {
+            if (result == RESULT_OK && data != null && data.getData() != null)
+                saveCapture("", data.getData(), null);
+            return;
+        }
         if (request != 1) return;
         JSONObject item = find(attaching);
         attaching = null;

@@ -178,14 +178,37 @@ final class RadarCloud {
             source = "Video público de YouTube";
         } else if (first != null && (host(first, "tiktok.com") || host(first, "instagram.com")
                 || host(first, "x.com") || host(first, "twitter.com"))) {
-            boolean tiktok = host(first, "tiktok.com");
+            String platform = host(first, "tiktok.com") ? "TikTok" : host(first, "instagram.com") ? "Instagram" : "X";
             byte[] video = null;
-            if (tiktok) try { video = tiktokVideo(first); } catch (IOException ignored) {}
-            if (video == null)
-                return obj("estado", "adjuntar", "intento_enlace", true, "mensaje",
-                    "El enlace no proporcionó un video público reproducible en el teléfono. Selecciona el archivo del video para analizarlo.");
-            parts.put(mediaPart(video, "video/mp4"));
-            source = "Video público de TikTok";
+            String post = "";
+            try {
+                if (platform.equals("X")) {
+                    Matcher id = Pattern.compile("/status/(\\d+)").matcher(first.getPath());
+                    if (id.find()) {
+                        HttpURLConnection c = connect("https://cdn.syndication.twimg.com/tweet-result?id=" + id.group(1) + "&token=1");
+                        JSONObject tweet;
+                        try { tweet = new JSONObject(utf8(read(c, 1_000_000))); }
+                        finally { c.disconnect(); }
+                        post = tweet.optString("text");
+                        JSONObject playback = tweet.optJSONObject("video");
+                        JSONArray variants = playback == null ? null : playback.optJSONArray("variants");
+                        if (variants != null) for (int i = 0; i < variants.length() && video == null; i++) {
+                            JSONObject variant = variants.optJSONObject(i);
+                            if (variant != null && variant.optString("type").equals("video/mp4"))
+                                video = downloadSocialVideo(variant.optString("src"), first,
+                                    new CookieManager(null, CookiePolicy.ACCEPT_ORIGINAL_SERVER), platform);
+                        }
+                    }
+                } else video = socialVideo(first, platform);
+            } catch (IOException | org.json.JSONException | IllegalArgumentException ignored) {}
+            if (video != null) {
+                parts.put(mediaPart(video, "video/mp4"));
+                source = "Video público de " + platform;
+            } else if (!post.isBlank()) {
+                text = post + "\n" + text;
+                source = "Texto público de X (sin análisis de video)";
+            } else return obj("estado", "adjuntar", "intento_enlace", true, "mensaje",
+                platform + " no proporcionó un video público reproducible. Puedes reintentar el enlace o seleccionar el video.");
         }
         if (parts.length() == 0 && LINK.matcher(text).replaceAll("").isBlank())
             return obj("estado", "adjuntar", "mensaje", "Adjunta el video o comparte el texto de la publicación.");
@@ -274,12 +297,31 @@ final class RadarCloud {
         return obj("fileData", obj("mimeType", mime, "fileUri", file.getString("uri")));
     }
 
-    private static byte[] tiktokVideo(URI page) throws Exception {
+    private static HttpURLConnection publicPage(URI uri, CookieManager cookies, String referer) throws Exception {
+        HttpURLConnection c = connect(uri.toString());
+        c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36");
+        if (referer != null) c.setRequestProperty("Referer", referer);
+        for (var header : cookies.get(uri, Collections.emptyMap()).entrySet())
+            c.setRequestProperty(header.getKey(), String.join("; ", header.getValue()));
+        return c;
+    }
+
+    private static boolean videoHost(URI uri, String platform) {
+        if (!"https".equals(uri.getScheme())) return false;
+        if (platform.equals("X")) return host(uri, "video.twimg.com");
+        if (platform.equals("Instagram")) return host(uri, "cdninstagram.com") || host(uri, "fbcdn.net");
+        return (host(uri, "tiktok.com") || host(uri, "tiktokcdn.com")
+            || host(uri, "tiktokv.com") || host(uri, "tiktokcdn-us.com") || host(uri, "tiktokcdn-eu.com"));
+    }
+
+    private static byte[] socialVideo(URI page, String platform) throws Exception {
+        CookieManager cookies = new CookieManager(null, CookiePolicy.ACCEPT_ORIGINAL_SERVER);
         String html = null;
-        for (int hop = 0; hop < 5 && host(page, "tiktok.com"); hop++) {
-            HttpURLConnection c = connect(page.toString());
+        for (int hop = 0; hop < 5 && host(page, platform.equals("TikTok") ? "tiktok.com" : "instagram.com"); hop++) {
+            HttpURLConnection c = publicPage(page, cookies, null);
             try {
                 int code = c.getResponseCode();
+                cookies.put(page, c.getHeaderFields());
                 String location = c.getHeaderField("Location");
                 if (code >= 300 && code < 400 && location != null) {
                     page = page.resolve(location);
@@ -290,22 +332,35 @@ final class RadarCloud {
             } finally { c.disconnect(); }
         }
         if (html == null) return null;
-        Matcher video = Pattern.compile("\"(?:playAddr|downloadAddr)\"\\s*:\\s*(\"(?:\\\\.|[^\"\\\\])*\")").matcher(html);
+        Matcher video = Pattern.compile("\"(?:playAddr|downloadAddr|video_url)\"\\s*:\\s*(\"(?:\\\\.|[^\"\\\\])*\")").matcher(html);
         while (video.find()) {
             String value = new JSONArray("[" + video.group(1) + "]").getString(0);
-            URI uri;
-            try { uri = URI.create(value); } catch (IllegalArgumentException invalid) { continue; }
-            if (!"https".equals(uri.getScheme()) || !(host(uri, "tiktokcdn.com") || host(uri, "tiktokv.com")
-                    || host(uri, "tiktokcdn-us.com") || host(uri, "tiktok.com"))) continue;
-            HttpURLConnection clip = connect(value);
+            byte[] clip = downloadSocialVideo(value, page, cookies, platform);
+            if (clip != null) return clip;
+        }
+        return null;
+    }
+
+    private static byte[] downloadSocialVideo(String value, URI page, CookieManager cookies, String platform) throws Exception {
+        URI uri;
+        try { uri = URI.create(value); } catch (IllegalArgumentException invalid) { return null; }
+        for (int hop = 0; hop < 5 && videoHost(uri, platform); hop++) {
+            HttpURLConnection clip = publicPage(uri, cookies, page.toString());
             try {
-                clip.setRequestProperty("Referer", "https://www.tiktok.com/");
+                int code = clip.getResponseCode();
+                cookies.put(uri, clip.getHeaderFields());
+                String location = clip.getHeaderField("Location");
+                if (code >= 300 && code < 400 && location != null) {
+                    uri = uri.resolve(location);
+                    continue;
+                }
                 byte[] bytes = read(clip, LIMIT);
                 if (bytes.length > 12 && bytes[4] == 'f' && bytes[5] == 't' && bytes[6] == 'y' && bytes[7] == 'p')
                     return bytes;
             } catch (IOException ignored) {
-                // Try another public source from the same page.
+                // Some pages provide another downloadable rendition.
             } finally { clip.disconnect(); }
+            break;
         }
         return null;
     }

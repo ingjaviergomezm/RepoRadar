@@ -16,7 +16,7 @@ Vas pasando videos en TikTok y alguien muestra un repositorio que te vendría pe
 
 ## De «lo guardo para luego» a «ya sé qué probar»
 
-1. **Comparte el video con Repo Radar.** También puedes pegar un enlace o guardar directamente un repositorio público de GitHub.
+1. **Comparte el video con Repo Radar.** También puedes pegar un enlace, guardar directamente un repositorio público de GitHub o tocar **Cargar pantallazo** en Inicio para analizar una imagen por sí sola.
 2. **Analiza el contenido.** Cuando el video está disponible, Radar usa el audio y la imagen para identificar repositorios. Si el enlace no expone el clip, puedes adjuntar el archivo.
 3. **Quédate con lo que te interesa.** Cada repositorio identificado tiene su ficha. Radar consulta GitHub para preparar un resumen en español y ejemplos de uso cuando la documentación los respalda. La ficha guarda la fuente original y, cuando está disponible, el momento del video.
 4. **Encuéntralo y pásalo.** Busca por nombre o uso, combina categorías con marcas amarillas, naranjas o rojas y toca **Compartir** para enviar el nombre, el resumen y el enlace a un amigo.
