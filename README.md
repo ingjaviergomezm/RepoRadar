@@ -12,7 +12,7 @@ Vas pasando videos en TikTok y alguien muestra un repositorio que te vendría pe
 
 ## Vista previa
 
-![Pantalla de inicio de Repo Radar con accesos a Biblioteca, Histórico y Configuración, y el radar verde en la parte inferior](docs/repo-radar-inicio.png)
+![Inicio de Repo Radar con los botones Pegar enlace y Cargar pantallazo, los accesos a Biblioteca, Histórico y Configuración, y el radar en la parte inferior](docs/repo-radar-inicio.png)
 
 ## De «lo guardo para luego» a «ya sé qué probar»
 
